@@ -1,6 +1,6 @@
 # API Contracts: Pega Rentable v0
 
-Base URL: `http://localhost:8080/api`
+Base URL: `http://localhost:8099/api`
 All payloads are JSON. No authentication in v0 (A-009).
 Dates are `YYYY-MM-DD`. Amounts are JSON numbers with decimals preserved.
 
