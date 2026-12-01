@@ -48,6 +48,17 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   POR_PAGAR: 'Por pagar',
 }
 
+/** Badge tone per payment status; unknown/future statuses fall back to neutral
+ * instead of defaulting to a wrong color. */
+export const PAYMENT_STATUS_TONE: Record<string, 'positive' | 'warning' | 'neutral'> = {
+  PAGADO: 'positive',
+  POR_PAGAR: 'warning',
+}
+
+export function paymentStatusTone(status: string): 'positive' | 'warning' | 'neutral' {
+  return PAYMENT_STATUS_TONE[status] ?? 'neutral'
+}
+
 export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   FACTURA: 'Factura',
   BOLETA: 'Boleta',

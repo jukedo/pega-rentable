@@ -8,8 +8,25 @@ import {
   useUploadAttachment,
 } from '../../hooks/queries'
 import { attachmentUrl } from '../../api/client'
-import { Badge, Button, Card, EmptyState, Loading, inputClass } from '../../components/ui'
-import { PAYMENT_STATUS_LABELS, formatDate, formatMoney } from '../../lib/format'
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconMenu,
+  Loading,
+  MenuAction,
+  MenuFileAction,
+  inputClass,
+} from '../../components/ui'
+import { ExternalLinkIcon, PaperclipIcon, TrashIcon } from '../../components/icons'
+import {
+  DOCUMENT_TYPE_LABELS,
+  PAYMENT_STATUS_LABELS,
+  formatDate,
+  formatMoney,
+  paymentStatusTone,
+} from '../../lib/format'
 
 /** The ledger: every purchase of the obra, filterable the way the summary slices it. */
 export default function ExpenseListPage() {
@@ -89,77 +106,83 @@ export default function ExpenseListPage() {
           description="Usa el botón + Gasto para registrar la primera compra de esta obra."
         />
       ) : (
-        <ul className="space-y-2.5">
-          {expenses.map((expense) => (
-            <li key={expense.id}>
-              <Card className="!p-3.5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-brand-950">
-                      {expense.supplier || expense.description || 'Gasto'}
+        <ul className="space-y-2">
+          {expenses.map((expense) => {
+            const title = expense.supplier || expense.description || 'Gasto'
+            const subtitle =
+              expense.supplier && expense.description && expense.description !== title
+                ? expense.description
+                : null
+
+            return (
+              <li key={expense.id}>
+                <Card className="!p-3">
+                  {/* Line 1: title (+ optional short detail) · amount · 3-dot menu */}
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 truncate font-medium text-brand-950">
+                      {title}
+                      {subtitle && (
+                        <span className="font-normal text-brand-700/60"> · {subtitle}</span>
+                      )}
                     </p>
-                    <p className="mt-0.5 truncate text-sm text-brand-700/70">
-                      {expense.description || '—'}
-                    </p>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <p className="tabular font-semibold text-brand-950">
+                        {formatMoney(expense.totalAmount)}
+                      </p>
+                      <IconMenu label={`Acciones de ${title}`}>
+                        {expense.attachments.map((attachment, index) => (
+                          <MenuAction
+                            key={attachment.id}
+                            icon={<ExternalLinkIcon />}
+                            href={attachmentUrl(attachment.id)}
+                          >
+                            Ver respaldo{expense.attachments.length > 1 ? ` ${index + 1}` : ''}
+                          </MenuAction>
+                        ))}
+                        <MenuFileAction
+                          icon={<PaperclipIcon />}
+                          accept="image/*,application/pdf"
+                          onSelect={(file) =>
+                            uploadAttachment.mutate({
+                              ownerType: 'expense',
+                              ownerId: expense.id,
+                              file,
+                            })
+                          }
+                        >
+                          Adjuntar
+                        </MenuFileAction>
+                        <MenuAction
+                          icon={<TrashIcon />}
+                          danger
+                          onClick={() => deleteExpense.mutate(expense.id)}
+                        >
+                          Eliminar
+                        </MenuAction>
+                      </IconMenu>
+                    </div>
                   </div>
-                  <p className="tabular shrink-0 font-semibold text-brand-950">
-                    {formatMoney(expense.totalAmount)}
-                  </p>
-                </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <Badge tone="brand">{expense.costCategory?.name ?? '—'}</Badge>
-                  <Badge>{expense.documentType === 'FACTURA' ? 'Factura' : 'Boleta'}</Badge>
-                  <Badge>{expense.payerEntity?.name ?? '—'}</Badge>
-                  <Badge tone={expense.paymentStatus === 'PAGADO' ? 'positive' : 'warning'}>
-                    {PAYMENT_STATUS_LABELS[expense.paymentStatus]}
-                  </Badge>
-                  <span className="ml-auto text-xs text-brand-700/60">
-                    {formatDate(expense.expenseDate)}
-                  </span>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sand-100 pt-2.5">
-                  {expense.attachments.map((attachment) => (
-                    <a
-                      key={attachment.id}
-                      href={attachmentUrl(attachment.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-sand-100 px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50"
-                    >
-                      Ver respaldo
-                    </a>
-                  ))}
-                  <label className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50">
-                    Adjuntar
-                    <input
-                      type="file"
-                      accept="image/*,application/pdf"
-                      className="hidden"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0]
-                        if (file) {
-                          uploadAttachment.mutate({
-                            ownerType: 'expense',
-                            ownerId: expense.id,
-                            file,
-                          })
-                        }
-                      }}
-                    />
-                  </label>
-                  <Button
-                    variant="danger"
-                    className="!px-2.5 !py-1 !text-xs"
-                    onClick={() => deleteExpense.mutate(expense.id)}
-                  >
-                    Eliminar
-                  </Button>
-                </div>
-              </Card>
-            </li>
-          ))}
+                  {/* Line 2: tags (status first, kept on one row via horizontal
+                      scroll so long category/payer names never wrap into a 3rd
+                      line) · date pinned right */}
+                  <div className="mt-2 flex items-center gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+                      <Badge tone={paymentStatusTone(expense.paymentStatus)}>
+                        {PAYMENT_STATUS_LABELS[expense.paymentStatus] ?? expense.paymentStatus}
+                      </Badge>
+                      <Badge>{DOCUMENT_TYPE_LABELS[expense.documentType] ?? expense.documentType}</Badge>
+                      <Badge tone="brand">{expense.costCategory?.name ?? '—'}</Badge>
+                      <Badge>{expense.payerEntity?.name ?? '—'}</Badge>
+                    </div>
+                    <span className="shrink-0 text-xs text-brand-700/60">
+                      {formatDate(expense.expenseDate)}
+                    </span>
+                  </div>
+                </Card>
+              </li>
+            )
+          })}
         </ul>
       )}
 

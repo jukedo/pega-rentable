@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
+import { MoreVerticalIcon } from './icons'
 
 /** Shared presentational building blocks, kept small and mobile-first. */
 
@@ -106,6 +107,113 @@ export function Badge({
     >
       {children}
     </span>
+  )
+}
+
+/**
+ * Compact "⋮" dropdown for row-level actions (replaces inline add/delete links).
+ * Built on native <details> so it needs no outside-click JS; each action closes
+ * it by clearing the ancestor's `open` attribute before running its own handler.
+ */
+export function IconMenu({
+  children,
+  label = 'Más acciones',
+}: {
+  children: ReactNode
+  label?: string
+}) {
+  return (
+    <details className="relative shrink-0 [&_summary::-webkit-details-marker]:hidden">
+      <summary
+        aria-label={label}
+        className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg text-brand-700/70 transition-colors hover:bg-brand-50 hover:text-brand-800"
+      >
+        <MoreVerticalIcon className="h-5 w-5" />
+      </summary>
+      <div className="absolute right-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-xl border border-sand-200 bg-white py-1 text-left shadow-lg">
+        {children}
+      </div>
+    </details>
+  )
+}
+
+function closeMenu(element: HTMLElement) {
+  element.closest('details')?.removeAttribute('open')
+}
+
+const menuItemClass =
+  'flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors'
+
+export function MenuAction({
+  icon,
+  children,
+  onClick,
+  href,
+  danger,
+}: {
+  icon: ReactNode
+  children: ReactNode
+  onClick?: () => void
+  href?: string
+  danger?: boolean
+}) {
+  const className = `${menuItemClass} ${danger ? 'text-negative hover:bg-red-50' : 'text-brand-800 hover:bg-brand-50'}`
+  if (href) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className={className}
+        onClick={(event) => closeMenu(event.currentTarget)}
+      >
+        {icon}
+        {children}
+      </a>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={(event) => {
+        closeMenu(event.currentTarget)
+        onClick?.()
+      }}
+    >
+      {icon}
+      {children}
+    </button>
+  )
+}
+
+export function MenuFileAction({
+  icon,
+  children,
+  accept,
+  onSelect,
+}: {
+  icon: ReactNode
+  children: ReactNode
+  accept?: string
+  onSelect: (file: File) => void
+}) {
+  return (
+    <label className={`${menuItemClass} cursor-pointer text-brand-800 hover:bg-brand-50`}>
+      {icon}
+      {children}
+      <input
+        type="file"
+        accept={accept}
+        className="hidden"
+        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+          const file = event.target.files?.[0]
+          closeMenu(event.currentTarget)
+          if (file) onSelect(file)
+          event.target.value = ''
+        }}
+      />
+    </label>
   )
 }
 
